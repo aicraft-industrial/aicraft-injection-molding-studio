@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mapping>
+  <modelUri>http://opcfoundation.org/UA/PlasticsRubber/IMM2MES/</modelUri>
+  <modelVersion>1.01</modelVersion>
+  <purpose>Offline mapping example; not a machine configuration</purpose>
+  <fields>
+    <field>
+      <target>machineSerialNumber</target>
+      <browseName>SerialNumber</browseName>
+      <browseNamespaceUri>http://opcfoundation.org/UA/DI/</browseNamespaceUri>
+      <declarationIdentifier>i=6017</declarationIdentifier>
+      <conversion>string</conversion>
+    </field>
+    <field>
+      <target>lastCycleSeconds</target>
+      <browseName>LastCycleTime</browseName>
+      <browseNamespaceUri>http://opcfoundation.org/UA/PlasticsRubber/GeneralTypes/</browseNamespaceUri>
+      <declarationIdentifier>i=6127</declarationIdentifier>
+      <conversion>durationMsToSeconds</conversion>
+    </field>
+    <field>
+      <target>machineCycleCount</target>
+      <browseName>MachineCycleCounter</browseName>
+      <browseNamespaceUri>http://opcfoundation.org/UA/PlasticsRubber/GeneralTypes/</browseNamespaceUri>
+      <declarationIdentifier>i=6201</declarationIdentifier>
+      <conversion>uint64DecimalString</conversion>
+    </field>
+  </fields>
+</mapping>

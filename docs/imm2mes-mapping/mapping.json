@@ -1,0 +1,28 @@
+{
+  "modelUri": "http://opcfoundation.org/UA/PlasticsRubber/IMM2MES/",
+  "modelVersion": "1.01",
+  "purpose": "Offline mapping example; not a machine configuration",
+  "fields": [
+    {
+      "target": "machineSerialNumber",
+      "browseName": "SerialNumber",
+      "browseNamespaceUri": "http://opcfoundation.org/UA/DI/",
+      "declarationIdentifier": "i=6017",
+      "conversion": "string"
+    },
+    {
+      "target": "lastCycleSeconds",
+      "browseName": "LastCycleTime",
+      "browseNamespaceUri": "http://opcfoundation.org/UA/PlasticsRubber/GeneralTypes/",
+      "declarationIdentifier": "i=6127",
+      "conversion": "durationMsToSeconds"
+    },
+    {
+      "target": "machineCycleCount",
+      "browseName": "MachineCycleCounter",
+      "browseNamespaceUri": "http://opcfoundation.org/UA/PlasticsRubber/GeneralTypes/",
+      "declarationIdentifier": "i=6201",
+      "conversion": "uint64DecimalString"
+    }
+  ]
+}
