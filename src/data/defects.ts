@@ -346,11 +346,21 @@ export const DEFECT_DEFINITIONS: DefectDefinition[] = [
 
 export const GAS_DEFECT_CODES = new Set(['GASVEINS', 'MATERIALFLOWER'])
 
-export type GasDirectionTag = 'dry' | 'slow' | 'fast' | 'suckback'
+export type GasDirectionTag =
+  | 'dry'
+  | 'slow'
+  | 'fast'
+  | 'suckback'
+  | 'natural_test'
+  | 'carrier'
+  | 'slip'
+  | 'nucleation'
+  | 'purge'
 
 export interface DefectSymptomOption {
   id: DefectSymptom
   direction: GasDirectionTag
+  applicableDefects: string[]
   labels: Record<Locale, string>
   hints: Record<Locale, string>
 }
@@ -359,26 +369,28 @@ export const DEFECT_SYMPTOM_OPTIONS: DefectSymptomOption[] = [
   {
     id: 'moisture_silver',
     direction: 'dry',
+    applicableDefects: ['GASVEINS', 'MATERIALFLOWER', 'GATEMARK'],
     labels: {
-      en: 'Moisture Silver Streaks',
-      zh: '水汽银丝',
-      ja: '水分シルバー',
-      de: 'Feuchtigkeitsschlieren',
-      es: 'Ráfagas por humedad',
-      vi: 'Vệt bạc do ẩm',
+      en: 'Moisture Silver Streaks (Resin / Masterbatch)',
+      zh: '水汽银丝（主料或色母带水）',
+      ja: '水分シルバー（主材・マスターバッチ吸湿）',
+      de: 'Feuchtigkeitsschlieren (Harz / Masterbatch)',
+      es: 'Ráfagas por humedad (Resina / Masterbatch)',
+      vi: 'Vệt bạc do ẩm (Nhựa nền / Hạt màu)',
     },
     hints: {
-      en: 'Verify resin drying first; minor barrel relief only.',
-      zh: '优先核查干燥除湿，工艺仅做保守稳态微调。',
-      ja: 'まず材料乾燥を確認。成形条件は保守的に微調整。',
-      de: 'Zuerst Granulattrocknung prüfen; nur geringe Anpassung.',
-      es: 'Verificar secado primero; ajuste conservador.',
-      vi: 'Kiểm tra sấy nhựa trước; chỉ tinh chỉnh nhẹ.',
+      en: 'Verify dew-point drying of BOTH base resin and masterbatch first.',
+      zh: '优先核查主料与色母是否同步深度烘干，含水超标仅调射速无效。',
+      ja: '主材とマスターバッチ双方の露点乾燥を優先確認してください。',
+      de: 'Trocknung von Basisharz UND Masterbatch zuerst prüfen.',
+      es: 'Verificar secado de resina base y masterbatch primero.',
+      vi: 'Kiểm tra sấy khô cả nhựa nền và hạt màu trước tiên.',
     },
   },
   {
     id: 'degradation_yellow',
     direction: 'slow',
+    applicableDefects: ['GASVEINS', 'MATERIALFLOWER', 'BURN', 'ABERRATION'],
     labels: {
       en: 'Thermal Degradation / Yellow Splay',
       zh: '热降解 / 黄褐料花',
@@ -388,17 +400,18 @@ export const DEFECT_SYMPTOM_OPTIONS: DefectSymptomOption[] = [
       vi: 'Phân hủy nhiệt / Ố vàng',
     },
     hints: {
-      en: 'Lower nozzle/front melt temp, back pressure & shear speed.',
-      zh: '降低喷嘴与前段温度、背压及剪切射速。',
-      ja: 'ノズル・前段温度、背圧、せん断射出速度を下げる。',
-      de: 'Düsen-/Fronttemp., Staudruck und Schergeschw. senken.',
-      es: 'Bajar temp. de boquilla, contrapresión y velocidad.',
-      vi: 'Giảm nhiệt đầu phun, áp ngược và tốc độ cắt.',
+      en: 'Lower nozzle/front melt temp, screw RPM & peak shear speed.',
+      zh: '降低喷嘴与前段温度、螺杆转速及高剪切段射速。',
+      ja: 'ノズル・前段温度、スクリュ回転数、せん断射出速度を下げる。',
+      de: 'Düsen-/Fronttemp., Drehzahl und Schergeschw. senken.',
+      es: 'Bajar temp. de boquilla, RPM y velocidad de cizalla.',
+      vi: 'Giảm nhiệt đầu phun, vòng tua vít và tốc độ cắt.',
     },
   },
   {
     id: 'gate_blush',
     direction: 'slow',
+    applicableDefects: ['GASVEINS', 'MATERIALFLOWER', 'GATEMARK'],
     labels: {
       en: 'Gate Blush / Shear Splay',
       zh: '浇口剪切气纹 / 雾晕',
@@ -409,7 +422,7 @@ export const DEFECT_SYMPTOM_OPTIONS: DefectSymptomOption[] = [
     },
     hints: {
       en: 'Reduce gate-entry injection speed (IV0) & consider higher mold temp.',
-      zh: '降低过浇口初段射速 (IV0)，适当提高模温。',
+      zh: '仅降低过浇口初段射速 (IV0) 保护主充填段，必要时提模温。',
       ja: 'ゲート通過初速 (IV0) を下げ、金型温度を上げる。',
       de: 'Anfahrgeschwindigkeit (IV0) senken, Werkzeugtemp. erhöhen.',
       es: 'Reducir velocidad inicial (IV0) y subir temp. molde.',
@@ -419,6 +432,7 @@ export const DEFECT_SYMPTOM_OPTIONS: DefectSymptomOption[] = [
   {
     id: 'trapped_air',
     direction: 'slow',
+    applicableDefects: ['GASVEINS', 'AIRTRAP', 'BURN'],
     labels: {
       en: 'Trapped Air / End-of-Fill Gas',
       zh: '困气 / 末端排气不良',
@@ -439,6 +453,7 @@ export const DEFECT_SYMPTOM_OPTIONS: DefectSymptomOption[] = [
   {
     id: 'cold_hesitation',
     direction: 'fast',
+    applicableDefects: ['GASVEINS', 'WATERRIPPLE', 'DELAYEDFLOW'],
     labels: {
       en: 'Cold Flow / Hesitation Splay',
       zh: '冷料滞流气纹 (需提速)',
@@ -459,6 +474,7 @@ export const DEFECT_SYMPTOM_OPTIONS: DefectSymptomOption[] = [
   {
     id: 'suckback_air',
     direction: 'suckback',
+    applicableDefects: ['GASVEINS', 'MATERIALFLOWER'],
     labels: {
       en: 'Suck-Back / Air Entrainment',
       zh: '松退过大卷气',
@@ -476,7 +492,131 @@ export const DEFECT_SYMPTOM_OPTIONS: DefectSymptomOption[] = [
       vi: 'Giảm hút ngược (DDAM) và tăng nhẹ áp suất ngược.',
     },
   },
+  {
+    id: 'additive_incompatibility',
+    direction: 'natural_test',
+    applicableDefects: ['GASVEINS', 'MATERIALFLOWER', 'GATEMARK', 'ABERRATION', 'BURN'],
+    labels: {
+      en: 'Masterbatch / Additive Chemical Reaction',
+      zh: '色母 / 功能助剂（抗菌/阻燃）化学不相容',
+      ja: 'マスターバッチ・添加剤（抗菌/難燃）化学不適合',
+      de: 'Masterbatch- / Additiv-Unverträglichkeit',
+      es: 'Incompatibilidad química Masterbatch / Aditivo',
+      vi: 'Phản ứng hóa học Hạt màu / Phụ gia (Kháng khuẩn/Chống cháy)',
+    },
+    hints: {
+      en: 'Freeze blind speed tweaks; run 5-10 natural-resin control shots BEFORE modifying gate steel.',
+      zh: '冻结盲目变速！动钢料扩浇口前先用 100% 纯本色料裸打 5–10 模做对照隔离。',
+      ja: '盲目的な速度変更を停止。ゲート追加工の前にナチュラル材5〜10ショット比較を実施。',
+      de: 'Kein blindes Nachstellen! Vor Angussänderung 5–10 Schuss Naturharz-Vergleich fahren.',
+      es: 'Frenar cambios ciegos; correr 5–10 tiros con resina natural ANTES de tocar el acero.',
+      vi: 'Ngừng chỉnh mò tốc độ; phun đối chứng 5–10模 nhựa nguyên sinh TRƯỚC KHI sửa cổng khuôn.',
+    },
+  },
+  {
+    id: 'delamination_peeling',
+    direction: 'carrier',
+    applicableDefects: [
+      'GASVEINS',
+      'MATERIALFLOWER',
+      'GATEMARK',
+      'WELDLINE',
+      'TOPWHITE',
+      'HARDDEMOLDING',
+    ],
+    labels: {
+      en: 'Onion-Skin Delamination / Carrier Peeling',
+      zh: '洋葱皮分层 / 起皮（疑似万能色母载体不溶）',
+      ja: '表層剥離・デラミネーション（キャリア不適合）',
+      de: 'Schichtablösung / Delamination (Trägerinkompatibel)',
+      es: 'Delaminación / Descamación (Portador incompatible)',
+      vi: 'Tách lớp vỏ hành / Bong tróc (Không hợp nhựa nền hạt màu)',
+    },
+    hints: {
+      en: 'Check for incompatible PE/EVA universal carrier or excess EBS wax; test 100% natural resin.',
+      zh: '重点排查工程塑料误用 PE/EVA 万能载体或过量 EBS 蜡，用纯本色料对照验证。',
+      ja: '汎用PE/EVAキャリアや過剰EBSワックスを確認し、ナチュラル材で比較検証。',
+      de: 'Auf inkompatiblen PE/EVA-Universalträger oder Wachsüberschuss prüfen; Naturharz testen.',
+      es: 'Revisar portador universal PE/EVA o exceso de cera EBS; validar con resina natural.',
+      vi: 'Kiểm tra hạt màu đa năng PE/EVA hoặc thừa sáp EBS; chạy thử nhựa nguyên sinh.',
+    },
+  },
+  {
+    id: 'liquid_color_slip',
+    direction: 'slip',
+    applicableDefects: [
+      'SCREWZERO',
+      'LIGHTWEIGHT',
+      'HEAVYWEIGHT',
+      'GATEMARK',
+      'GASVEINS',
+      'SHADING',
+    ],
+    labels: {
+      en: 'Liquid Color / Dispersant Oil Screw Slip & Blush',
+      zh: '液体色油 / 扩散油（白矿油）打滑与雾斑',
+      ja: '液体着色剤・拡散オイルによるスクリュスリップ / 曇り',
+      de: 'Flüssigfarbe / Dispersionsöl-Schneckenschlupf',
+      es: 'Deslizamiento de husillo por color líquido / aceite',
+      vi: 'Trượt trục vít / Mờ cổng do màu nước hoặc dầu khuếch tán',
+    },
+    hints: {
+      en: 'Bypass liquid/oil colorant on natural resin and consider lowering rear zone temp 5-10 °C.',
+      zh: '旁路色油试打纯本色料确认加料稳定性，并可下调下料段温度 5–10 °C。',
+      ja: '液体カラーをバイパスしてナチュラル材で確認し、後部シリンダ温度を5〜10℃下げる。',
+      de: 'Flüssigfarbe umgehen (Naturharz testen) und Einzugszonentemp. um 5–10 °C senken.',
+      es: 'Omitir color líquido con resina natural y bajar 5–10 °C la zona trasera.',
+      vi: 'Ngắt bơm màu nước để thử nhựa nguyên sinh và giảm 5–10 °C nhiệt vùng cấp liệu.',
+    },
+  },
+  {
+    id: 'pigment_warpage',
+    direction: 'nucleation',
+    applicableDefects: ['WARPING', 'OVERSIZE', 'UNDERSIZE'],
+    labels: {
+      en: 'Color-Specific Pigment Nucleation Warpage',
+      zh: '换色即翘曲（酞菁蓝/绿等有机颜料异相成核）',
+      ja: '特定色のみ反り変形（フタロシアニン等の顔料核剤効果）',
+      de: 'Farbspezifischer Verzug durch Pigment-Nukleierung',
+      es: 'Alabeo al cambiar color (Nucleación por pigmento)',
+      vi: 'Cong vênh khi đổi màu (Tạo mầm kết tinh do bột màu hữu cơ)',
+    },
+    hints: {
+      en: 'Run 5-10 natural shots at identical settings; if flat, switch to low-nucleating pigments.',
+      zh: '维持同参数打 5–10 模纯本色料对照；若本色平整，需换非成核颜料或加均化剂。',
+      ja: '同条件でナチュラル材を成形し、平坦なら低核形成顔料またはレベリング剤へ変更。',
+      de: '5–10 Schuss Naturharz bei gleichen Parametern prüfen; ggf. verzugsarme Pigmente wählen.',
+      es: 'Correr 5–10 tiros naturales iguales; si salen planos, cambiar a pigmento no nucleante.',
+      vi: 'Chạy 5–10模 nhựa tự nhiên cùng thông số; nếu phẳng thì đổi bột màu ít tạo mầm.',
+    },
+  },
+  {
+    id: 'purge_residue',
+    direction: 'purge',
+    applicableDefects: ['GASVEINS', 'MATERIALFLOWER', 'BURN', 'ABERRATION'],
+    labels: {
+      en: 'Purging Compound / Cross-Resin Hang-Up Outgassing',
+      zh: '化学洗机料残留 / 前序异种树脂混料放气',
+      ja: 'パージ材残留・異種樹脂コンタミによるガス発生',
+      de: 'Reinigungsgranulat-Rest / Fremdharz-Kontamination',
+      es: 'Residuo de compuesto de purga / Contaminación cruzada',
+      vi: 'Tồn dư chất tẩy nòng / Nhiễm chéo nhựa cũ sinh khí',
+    },
+    hints: {
+      en: 'Flush check-ring & hot-runner dead spots thoroughly with virgin natural base resin.',
+      zh: '用干燥纯本色基材彻底冲净止逆环、射嘴与热流道死角残留的发泡/碱性洗机料。',
+      ja: '逆流防止リングとホットランナ死角を発泡パージ材が残らぬようナチュラル材で完全置換。',
+      de: 'Rückstromsperre und Heißkanal-Toträume gründlich mit reinem Naturharz spülen.',
+      es: 'Purgar válvula check y puntos muertos de colada caliente con resina natural virgen.',
+      vi: 'Xả sạch van một chiều và góc chết kênh nóng bằng nhựa nguyên sinh đã sấy.',
+    },
+  },
 ]
+
+export function getSymptomOptionsForDefect(defectCode: string): DefectSymptomOption[] {
+  const code = (defectCode || '').trim().toUpperCase()
+  return DEFECT_SYMPTOM_OPTIONS.filter((opt) => opt.applicableDefects.includes(code))
+}
 
 export const DEFECT_BY_CODE: Record<string, DefectDefinition> = Object.fromEntries(
   DEFECT_DEFINITIONS.map((d) => [d.code, d]),

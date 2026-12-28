@@ -116,6 +116,12 @@ const grouped = computed(() => {
         <div class="text-slate-600">
           Density: {{ activePolymer?.melt_density ?? '-' }} g/cm³ ·
           Dry: {{ activePolymer?.drying_temp_c ?? '-' }}°C / {{ activePolymer?.drying_time_h ?? '-' }}h
+          <template v-if="run.isolation?.colorant_type || activePolymer?.colorant_type">
+            · Color: {{ run.isolation?.colorant_type || activePolymer?.colorant_type }}
+          </template>
+          <template v-if="(run.isolation?.functional_additives?.length || activePolymer?.functional_additives?.length)">
+            · Add: {{ (run.isolation?.functional_additives || activePolymer?.functional_additives || []).join(', ') }}
+          </template>
         </div>
       </div>
     </div>
@@ -235,8 +241,27 @@ const grouped = computed(() => {
       v-if="run.response.thinking?.trial_contract"
       class="mt-3 p-2 border border-slate-400 rounded bg-slate-50 text-[10.5px] break-inside-avoid space-y-1"
     >
-      <div class="font-bold uppercase tracking-wider">
-        {{ t('trialContractTitle') }} ({{ run.response.thinking.trial_contract.status }})
+      <div class="font-bold uppercase tracking-wider flex items-center justify-between gap-2">
+        <span>{{ t('trialContractTitle') }} ({{ run.response.thinking.trial_contract.status }})</span>
+        <span
+          v-if="run.response.thinking.trial_contract.escalation_categories?.includes('safety_chemical_redline')"
+          class="font-mono text-[10px] px-1.5 py-0.5 border border-slate-900 rounded"
+        >
+          {{ t('escRedlineBadge') }}
+        </span>
+        <span
+          v-else-if="run.response.thinking.trial_contract.escalation_categories?.includes('material_formulation')"
+          class="font-mono text-[10px] px-1.5 py-0.5 border border-slate-700 rounded"
+        >
+          {{ t('escFormulationBadge') }}
+        </span>
+      </div>
+      <div
+        v-if="run.response.thinking.trial_contract.escalation_categories?.includes('material_formulation')"
+        class="font-mono text-[10px] py-1 px-1.5 bg-white border border-slate-300 rounded flex flex-wrap gap-4"
+      >
+        <span>☐ {{ t('sheetChecklistAirShot') }}</span>
+        <span>☐ {{ t('sheetChecklistNatural') }}</span>
       </div>
       <div v-if="run.response.thinking.trial_contract.stop_conditions?.length">
         <strong>{{ t('trialStopTitle') }}:</strong>

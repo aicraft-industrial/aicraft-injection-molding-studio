@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Activity, AlertTriangle, ChevronDown, ChevronRight, ClipboardCheck, Cpu, OctagonAlert, RotateCcw, ShieldCheck } from 'lucide-vue-next'
-import type { EngineResponse, MachineMoldSanityCheck, ThinkingParamChange } from '../../types/aicraft'
+import { Activity, AlertTriangle, ChevronDown, ChevronRight, ClipboardCheck, Cpu, FlaskConical, OctagonAlert, RotateCcw, ShieldCheck } from 'lucide-vue-next'
+import type { EngineResponse, MachineMoldSanityCheck, NaturalControlResult, ThinkingParamChange } from '../../types/aicraft'
 import { useI18n } from '../../i18n'
 import { getParamLabel } from '../../data/paramCatalog'
 
 const props = defineProps<{
   response: EngineResponse
+  naturalControlResult?: NaturalControlResult
+}>()
+
+const emit = defineEmits<{
+  (e: 'applyNaturalControl', val: Exclude<NaturalControlResult, 'not_tested'>): void
 }>()
 
 const { t, locale } = useI18n()
@@ -103,6 +108,60 @@ const paramChanges = computed(() =>
   Array.isArray(thinking.value?.param_changes) ? thinking.value!.param_changes! : [],
 )
 const trialContract = computed(() => thinking.value?.trial_contract || null)
+const escalationCats = computed(() => {
+  const cats = trialContract.value?.escalation_categories
+  return Array.isArray(cats) ? cats.map((c) => String(c)) : []
+})
+const hasRedlineHalt = computed(() => escalationCats.value.includes('safety_chemical_redline'))
+const hasFormulationEscalation = computed(() =>
+  escalationCats.value.includes('material_formulation'),
+)
+
+interface ParsedStep {
+  tag?: string
+  tagCls?: string
+  body: string
+}
+
+const parsedSteps = computed<ParsedStep[]>(() =>
+  steps.value.map((raw) => {
+    const s = String(raw || '')
+    const colonIdx = s.indexOf(':')
+    if (colonIdx > 0 && colonIdx <= 36) {
+      const prefix = s.slice(0, colonIdx).trim()
+      const rest = s.slice(colonIdx + 1).trim()
+      const low = prefix.toLowerCase()
+      if (low.includes('chemical safety') || low.includes('安全红线')) {
+        return {
+          tag: prefix,
+          tagCls: 'bg-rose-500/20 border-rose-500/45 text-rose-600 dark:text-rose-300',
+          body: rest,
+        }
+      }
+      if (
+        low.includes('material & colorant') ||
+        low.includes('色母') ||
+        low.includes('root-cause escalation') ||
+        low.includes('根因升级')
+      ) {
+        return {
+          tag: prefix,
+          tagCls: 'bg-purple-500/15 border-purple-500/45 text-purple-600 dark:text-purple-300',
+          body: rest,
+        }
+      }
+      if (low.includes('drying') || low.includes('烘干')) {
+        return {
+          tag: prefix,
+          tagCls: 'bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300',
+          body: rest,
+        }
+      }
+    }
+    return { body: s }
+  }),
+)
+
 const rollbackPairs = computed(() => {
   const tc = trialContract.value
   if (!tc || !Array.isArray(tc.rollback_keys)) return []
@@ -268,8 +327,15 @@ function sanityStatusBadgeCls(st: string): string {
         {{ t('reasoningSteps') }}
       </div>
       <ol class="m-0 pl-4 space-y-1.5 text-xs text-[var(--hmi-text-muted)] list-decimal">
-        <li v-for="(s, idx) in steps" :key="idx" class="leading-relaxed">
-          <span class="text-[var(--hmi-text)]">{{ s }}</span>
+        <li v-for="(ps, idx) in parsedSteps" :key="idx" class="leading-relaxed">
+          <span
+            v-if="ps.tag"
+            class="inline-block mr-1.5 px-1.5 py-0.2 rounded border font-mono-num text-[10px] font-bold uppercase align-baseline"
+            :class="ps.tagCls"
+          >
+            {{ ps.tag }}
+          </span>
+          <span class="text-[var(--hmi-text)]">{{ ps.body }}</span>
         </li>
       </ol>
     </div>
@@ -335,20 +401,73 @@ function sanityStatusBadgeCls(st: string): string {
           <ClipboardCheck class="w-4 h-4 text-amber-500" />
           <span>{{ t('trialContractTitle') }}</span>
         </div>
-        <span
-          class="px-2 py-0.5 rounded text-[10.5px] font-mono-num font-bold uppercase border"
-          :class="
-            trialContract.status === 'halt_check_tooling_or_machine'
-              ? 'bg-rose-500/15 border-rose-500/35 text-rose-500 dark:text-rose-300'
-              : 'bg-amber-500/15 border-amber-500/35 text-amber-600 dark:text-amber-300'
-          "
-        >
-          {{
-            trialContract.status === 'halt_check_tooling_or_machine'
-              ? t('trialStatusHalt')
-              : t('trialStatusControlled')
-          }}
-        </span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span
+            v-if="hasRedlineHalt"
+            class="px-2 py-0.5 rounded text-[10px] font-mono-num font-bold uppercase border bg-rose-600/20 border-rose-500/60 text-rose-600 dark:text-rose-200 inline-flex items-center gap-1"
+          >
+            <OctagonAlert class="w-3 h-3" />
+            {{ t('escRedlineBadge') }}
+          </span>
+          <span
+            v-else-if="hasFormulationEscalation"
+            class="px-2 py-0.5 rounded text-[10px] font-mono-num font-bold uppercase border bg-purple-500/15 border-purple-500/45 text-purple-600 dark:text-purple-300 inline-flex items-center gap-1"
+          >
+            <FlaskConical class="w-3 h-3" />
+            {{ t('escFormulationBadge') }}
+          </span>
+          <span
+            class="px-2 py-0.5 rounded text-[10.5px] font-mono-num font-bold uppercase border"
+            :class="
+              trialContract.status === 'halt_check_tooling_or_machine'
+                ? 'bg-rose-500/15 border-rose-500/35 text-rose-500 dark:text-rose-300'
+                : 'bg-amber-500/15 border-amber-500/35 text-amber-600 dark:text-amber-300'
+            "
+          >
+            {{
+              trialContract.status === 'halt_check_tooling_or_machine'
+                ? t('trialStatusHalt')
+                : t('trialStatusControlled')
+            }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Interactive Natural-Resin Control Feedback Loop Card -->
+      <div
+        v-if="hasFormulationEscalation && !hasRedlineHalt"
+        class="p-3 rounded-lg bg-purple-500/10 border border-purple-500/35 space-y-2 text-xs"
+      >
+        <div class="flex items-center gap-1.5 font-semibold text-purple-700 dark:text-purple-200">
+          <FlaskConical class="w-4 h-4 shrink-0 text-purple-500" />
+          <span>{{ t('escFormulationPrompt') }}</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-md border text-[11px] font-semibold text-left transition-all cursor-pointer"
+            :class="
+              naturalControlResult === 'defect_gone'
+                ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-sm'
+                : 'bg-[var(--hmi-surface)] border-emerald-500/40 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/15'
+            "
+            @click="emit('applyNaturalControl', 'defect_gone')"
+          >
+            {{ t('escBtnGone') }}
+          </button>
+          <button
+            type="button"
+            class="px-3 py-1.5 rounded-md border text-[11px] font-semibold text-left transition-all cursor-pointer"
+            :class="
+              naturalControlResult === 'defect_persists'
+                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                : 'bg-[var(--hmi-surface)] border-amber-500/40 text-amber-600 dark:text-amber-300 hover:bg-amber-500/15'
+            "
+            @click="emit('applyNaturalControl', 'defect_persists')"
+          >
+            {{ t('escBtnPersists') }}
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 text-xs">

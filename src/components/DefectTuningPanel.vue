@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { ChevronDown, ChevronRight, Gauge, MapPin, ShieldCheck, Sparkles, X } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
+import { AlertTriangle, ChevronDown, ChevronRight, FlaskConical, Gauge, MapPin, ShieldCheck, Sparkles, X } from 'lucide-vue-next'
 import type {
+  AirShotObservation,
+  ColorantType,
   DefectFeedback,
   DefectLevel,
   DefectPosition,
   DefectSymptom,
   FieldMeasurements,
+  FormulationIsolationInput,
+  FunctionalAdditive,
+  NaturalControlResult,
   OptStrategy,
   OptimizationObjective,
+  PolymerAsset,
   PressureUnit,
   QualityGuardrail,
   SelectedDefect,
@@ -17,11 +23,12 @@ import {
   DEFECT_CATEGORIES,
   DEFECT_DEFINITIONS,
   DEFECT_SYMPTOM_OPTIONS,
-  GAS_DEFECT_CODES,
   getDefectLabel,
+  getSymptomOptionsForDefect,
   type DefectCategory,
   type GasDirectionTag,
 } from '../data/defects'
+import { evaluateLocalCompatibilityHint } from '../data/compatibilityHint'
 import { useI18n, type MessageKey } from '../i18n'
 
 const props = defineProps<{
@@ -32,6 +39,8 @@ const props = defineProps<{
   maxCycleTimeS?: number
   targetYieldPercent?: number
   measurements: FieldMeasurements
+  isolation: FormulationIsolationInput
+  activePolymer?: PolymerAsset
   pressureUnit: PressureUnit
   loading: boolean
 }>()
@@ -44,6 +53,7 @@ const emit = defineEmits<{
   (e: 'update:maxCycleTimeS', val: number | undefined): void
   (e: 'update:targetYieldPercent', val: number | undefined): void
   (e: 'update:measurements', val: FieldMeasurements): void
+  (e: 'update:isolation', val: FormulationIsolationInput): void
   (e: 'runOptimize'): void
 }>()
 
@@ -51,6 +61,140 @@ const { t, locale } = useI18n()
 const activeCat = ref<'hot' | DefectCategory>('hot')
 const showMeasurements = ref(false)
 const showGuardrails = ref(false)
+const showIsolation = ref(false)
+
+const FORMULATION_SYMPTOMS = new Set<DefectSymptom>([
+  'additive_incompatibility',
+  'delamination_peeling',
+  'liquid_color_slip',
+  'pigment_warpage',
+  'purge_residue',
+])
+
+watch(
+  () => [props.selectedDefects, props.isolation] as const,
+  ([defs, iso]) => {
+    if (
+      defs.some((d) => d.symptom && FORMULATION_SYMPTOMS.has(d.symptom)) ||
+      (iso.natural_resin_control_result && iso.natural_resin_control_result !== 'not_tested') ||
+      (iso.air_shot_observation && iso.air_shot_observation !== 'not_checked')
+    ) {
+      showIsolation.value = true
+    }
+  },
+  { deep: true, immediate: true },
+)
+
+const colorantOptions: { id: '' | ColorantType; labelKey: MessageKey }[] = [
+  { id: '', labelKey: 'ctAuto' },
+  { id: 'none', labelKey: 'ctNone' },
+  { id: 'matched_masterbatch', labelKey: 'ctMatched' },
+  { id: 'universal_masterbatch', labelKey: 'ctUniversal' },
+  { id: 'liquid_color', labelKey: 'ctLiquid' },
+  { id: 'dry_pigment', labelKey: 'ctDryPigment' },
+  { id: 'precompounded', labelKey: 'ctPrecompounded' },
+]
+
+const additiveOptions: { id: FunctionalAdditive; labelKey: MessageKey }[] = [
+  { id: 'antimicrobial', labelKey: 'addAntimicrobial' },
+  { id: 'flame_retardant', labelKey: 'addFlameRetardant' },
+  { id: 'uv_hals', labelKey: 'addUvHals' },
+  { id: 'lubricant_wax', labelKey: 'addLubricantWax' },
+  { id: 'regrind', labelKey: 'addRegrind' },
+]
+
+const airShotOptions: { id: AirShotObservation; labelKey: MessageKey }[] = [
+  { id: 'not_checked', labelKey: 'airNotChecked' },
+  { id: 'clean', labelKey: 'airClean' },
+  { id: 'bubbles_foam', labelKey: 'airBubbles' },
+  { id: 'discolored_odor', labelKey: 'airOdor' },
+  { id: 'oily_unmixed', labelKey: 'airOily' },
+]
+
+const naturalControlOptions: { id: NaturalControlResult; labelKey: MessageKey; activeCls: string }[] = [
+  {
+    id: 'not_tested',
+    labelKey: 'ncNotTested',
+    activeCls: 'bg-slate-500/15 text-[var(--hmi-text)] border-slate-400/40 font-semibold',
+  },
+  {
+    id: 'defect_gone',
+    labelKey: 'ncGone',
+    activeCls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/45 font-semibold',
+  },
+  {
+    id: 'defect_persists',
+    labelKey: 'ncPersists',
+    activeCls: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/45 font-semibold',
+  },
+]
+
+const effectiveAdditives = computed<FunctionalAdditive[]>(() => {
+  if (props.isolation.functional_additives) return props.isolation.functional_additives
+  return props.activePolymer?.functional_additives || []
+})
+
+const effectiveColorant = computed<ColorantType | undefined>(
+  () => props.isolation.colorant_type ?? props.activePolymer?.colorant_type,
+)
+
+const localCompatAlert = computed(() =>
+  evaluateLocalCompatibilityHint({
+    polymerAbbreviation: props.activePolymer?.polymer_abbreviation,
+    polymerTrademark: props.activePolymer?.polymer_trademark,
+    colorantType: effectiveColorant.value,
+    functionalAdditives: effectiveAdditives.value,
+    masterbatchPercent: props.activePolymer?.masterbatch_percent,
+  }),
+)
+
+const isolationActiveCount = computed(() => {
+  let n = 0
+  if (effectiveColorant.value) n += 1
+  if (effectiveAdditives.value.length) n += 1
+  if (props.isolation.air_shot_observation && props.isolation.air_shot_observation !== 'not_checked') n += 1
+  if (
+    props.isolation.natural_resin_control_result &&
+    props.isolation.natural_resin_control_result !== 'not_tested'
+  ) {
+    n += 1
+  }
+  return n
+})
+
+function updateColorant(raw: string) {
+  emit('update:isolation', {
+    ...props.isolation,
+    colorant_type: (raw || undefined) as ColorantType | undefined,
+  })
+}
+
+function toggleAdditive(add: FunctionalAdditive) {
+  const cur = new Set(effectiveAdditives.value)
+  if (cur.has(add)) {
+    cur.delete(add)
+  } else {
+    cur.add(add)
+  }
+  emit('update:isolation', {
+    ...props.isolation,
+    functional_additives: Array.from(cur),
+  })
+}
+
+function setAirShot(obs: AirShotObservation) {
+  emit('update:isolation', {
+    ...props.isolation,
+    air_shot_observation: obs === 'not_checked' ? undefined : obs,
+  })
+}
+
+function setNaturalControl(res: NaturalControlResult) {
+  emit('update:isolation', {
+    ...props.isolation,
+    natural_resin_control_result: res === 'not_tested' ? undefined : res,
+  })
+}
 
 const objectives: { id: OptimizationObjective; labelKey: MessageKey; activeCls: string }[] = [
   {
@@ -198,6 +342,10 @@ function symptomBadgeCls(dir: GasDirectionTag): string {
   if (dir === 'fast') return 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-300'
   if (dir === 'slow') return 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300'
   if (dir === 'suckback') return 'bg-indigo-500/15 border-indigo-500/40 text-indigo-600 dark:text-indigo-300'
+  if (dir === 'natural_test') return 'bg-purple-500/15 border-purple-500/45 text-purple-600 dark:text-purple-300'
+  if (dir === 'carrier' || dir === 'purge') return 'bg-rose-500/15 border-rose-500/45 text-rose-600 dark:text-rose-300'
+  if (dir === 'slip') return 'bg-orange-500/15 border-orange-500/45 text-orange-600 dark:text-orange-300'
+  if (dir === 'nucleation') return 'bg-cyan-500/15 border-cyan-500/45 text-cyan-600 dark:text-cyan-300'
   return 'bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300'
 }
 
@@ -205,6 +353,11 @@ function symptomBadgeText(dir: GasDirectionTag): string {
   if (dir === 'fast') return '↑ IV'
   if (dir === 'slow') return '↓ IV'
   if (dir === 'suckback') return '↓ DDAM'
+  if (dir === 'natural_test') return 'TEST NATURAL'
+  if (dir === 'carrier') return 'CARRIER'
+  if (dir === 'slip') return 'SLIP / OIL'
+  if (dir === 'nucleation') return 'NUCLEATION'
+  if (dir === 'purge') return 'PURGE'
   return 'DRY'
 }
 
@@ -471,9 +624,9 @@ function updateMeasure(key: keyof FieldMeasurements, raw: string) {
           </div>
         </div>
 
-        <!-- Gas-Mark / Splay Mechanism Selector (only for GASVEINS / MATERIALFLOWER) -->
+        <!-- Context-Aware Physical / Formulation Mechanism Selector -->
         <div
-          v-if="GAS_DEFECT_CODES.has(sel.desc)"
+          v-if="getSymptomOptionsForDefect(sel.desc).length > 0"
           class="mt-1.5 pt-1.5 border-t border-[var(--hmi-border)]/70 space-y-1"
         >
           <div class="flex items-center justify-between gap-2">
@@ -495,7 +648,7 @@ function updateMeasure(key: keyof FieldMeasurements, raw: string) {
           >
             <option value="">{{ t('defectSymptomAuto') }}</option>
             <option
-              v-for="opt in DEFECT_SYMPTOM_OPTIONS"
+              v-for="opt in getSymptomOptionsForDefect(sel.desc)"
               :key="opt.id"
               :value="opt.id"
             >
@@ -617,6 +770,121 @@ function updateMeasure(key: keyof FieldMeasurements, raw: string) {
             @input="updateMeasure('actual_product_weight', ($event.target as HTMLInputElement).value)"
           />
         </label>
+      </div>
+    </div>
+
+    <!-- Collapsible Colorant, Additives & Natural-Resin Control Isolation -->
+    <div class="pt-2 border-t border-[var(--hmi-border)] space-y-2">
+      <div
+        v-if="localCompatAlert"
+        class="rounded-md border p-2 text-[10.5px] leading-snug flex items-start gap-1.5"
+        :class="
+          localCompatAlert.level === 'danger'
+            ? 'border-rose-500/45 bg-rose-500/10 text-rose-600 dark:text-rose-300'
+            : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+        "
+      >
+        <AlertTriangle class="w-3.5 h-3.5 shrink-0 mt-0.5" />
+        <span>{{ localCompatAlert.messages[locale] || localCompatAlert.messages.en }}</span>
+      </div>
+
+      <button
+        type="button"
+        class="flex items-center justify-between w-full text-left text-[11.5px] font-medium text-[var(--hmi-text-muted)] hover:text-[var(--hmi-text)] cursor-pointer"
+        @click="showIsolation = !showIsolation"
+      >
+        <span class="inline-flex items-center gap-1.5">
+          <FlaskConical class="w-3.5 h-3.5 text-purple-500" />
+          <span>{{ t('isolationToggle') }}</span>
+          <span
+            v-if="isolationActiveCount > 0"
+            class="px-1.5 py-0.2 rounded-full bg-purple-500/15 text-purple-500 dark:text-purple-300 font-mono-num text-[10px]"
+          >
+            {{ isolationActiveCount }}
+          </span>
+        </span>
+        <component :is="showIsolation ? ChevronDown : ChevronRight" class="w-3.5 h-3.5" />
+      </button>
+
+      <div v-if="showIsolation" class="space-y-2.5 pt-1">
+        <label class="block">
+          <span class="text-[10.5px] text-[var(--hmi-text-soft)]">{{ t('colorantTypeLabel') }}</span>
+          <select
+            class="hmi-input text-[11px] mt-0.5"
+            :value="isolation.colorant_type ?? activePolymer?.colorant_type ?? ''"
+            @change="updateColorant(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="ct in colorantOptions" :key="ct.id || 'auto'" :value="ct.id">
+              {{ t(ct.labelKey) }}
+            </option>
+          </select>
+        </label>
+
+        <div>
+          <span class="block text-[10.5px] text-[var(--hmi-text-soft)] mb-1">{{ t('additivesLabel') }}</span>
+          <div class="flex flex-wrap gap-1">
+            <button
+              v-for="ad in additiveOptions"
+              :key="ad.id"
+              type="button"
+              class="px-2 py-0.5 rounded border text-[10.5px] font-medium transition-colors cursor-pointer"
+              :class="
+                effectiveAdditives.includes(ad.id)
+                  ? 'bg-purple-500/15 border-purple-500/45 text-purple-600 dark:text-purple-300'
+                  : 'bg-[var(--hmi-surface-2)] border-[var(--hmi-border)] text-[var(--hmi-text-soft)] hover:text-[var(--hmi-text)]'
+              "
+              @click="toggleAdditive(ad.id)"
+            >
+              {{ t(ad.labelKey) }}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-[10.5px] text-[var(--hmi-text-soft)] mb-1">{{ t('airShotLabel') }}</span>
+          <div class="flex flex-wrap gap-1">
+            <button
+              v-for="air in airShotOptions"
+              :key="air.id"
+              type="button"
+              class="px-2 py-0.5 rounded border text-[10.5px] transition-colors cursor-pointer"
+              :class="
+                (isolation.air_shot_observation || 'not_checked') === air.id
+                  ? air.id === 'clean'
+                    ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-600 dark:text-emerald-300 font-semibold'
+                    : air.id === 'not_checked'
+                      ? 'bg-slate-500/15 border-slate-400/40 text-[var(--hmi-text)]'
+                      : 'bg-rose-500/15 border-rose-500/45 text-rose-600 dark:text-rose-300 font-semibold'
+                  : 'bg-[var(--hmi-surface-2)] border-[var(--hmi-border)] text-[var(--hmi-text-soft)] hover:text-[var(--hmi-text)]'
+              "
+              @click="setAirShot(air.id)"
+            >
+              {{ t(air.labelKey) }}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-[10.5px] font-medium text-purple-600 dark:text-purple-300 mb-1">
+            {{ t('naturalControlLabel') }}
+          </span>
+          <div class="grid grid-cols-1 gap-1">
+            <button
+              v-for="nc in naturalControlOptions"
+              :key="nc.id"
+              type="button"
+              class="py-1 px-2 rounded border text-[10.5px] text-left transition-colors cursor-pointer"
+              :class="
+                (isolation.natural_resin_control_result || 'not_tested') === nc.id
+                  ? nc.activeCls
+                  : 'bg-[var(--hmi-surface-2)] border-[var(--hmi-border)] text-[var(--hmi-text-soft)] hover:text-[var(--hmi-text)]'
+              "
+              @click="setNaturalControl(nc.id)"
+            >
+              {{ t(nc.labelKey) }}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 

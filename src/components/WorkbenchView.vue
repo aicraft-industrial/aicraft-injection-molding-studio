@@ -17,6 +17,8 @@ import {
 import {
   activeMachine,
   activeMold,
+  activePolymer,
+  applyNaturalControlFeedback,
   effectiveShotWeightPreview,
   executeFirstShot,
   executeOptimize,
@@ -538,6 +540,8 @@ function generateFreshJobId() {
             v-model:max-cycle-time-s="studioState.maxCycleTimeS"
             v-model:target-yield-percent="studioState.targetYieldPercent"
             v-model:measurements="studioState.measurements"
+            v-model:isolation="studioState.isolation"
+            :active-polymer="activePolymer"
             :pressure-unit="studioState.pressureUnit"
             :loading="studioState.loadingCalc"
             @run-optimize="executeOptimize"
@@ -644,7 +648,11 @@ function generateFreshJobId() {
           />
 
           <!-- 5. Explainable Physics & Safety Headroom Whitebox -->
-          <ThinkingPanel :response="currentResponse" />
+          <ThinkingPanel
+            :response="currentResponse"
+            :natural-control-result="studioState.isolation.natural_resin_control_result"
+            @apply-natural-control="(res) => applyNaturalControlFeedback(res, t('ncToastRecorded'))"
+          />
         </div>
       </div>
     </div>

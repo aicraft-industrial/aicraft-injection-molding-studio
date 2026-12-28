@@ -2,9 +2,11 @@ import { computed, reactive, ref } from 'vue'
 import type {
   EngineResponse,
   FieldMeasurements,
+  FormulationIsolationInput,
   KeyStatusInfo,
   MachineAsset,
   MoldAsset,
+  NaturalControlResult,
   NavTab,
   OptStrategy,
   OptimizationObjective,
@@ -148,6 +150,7 @@ export const studioState = reactive({
   targetYieldPercent: undefined as number | undefined,
   qualityGuardrails: [] as QualityGuardrail[],
   measurements: {} as FieldMeasurements,
+  isolation: {} as FormulationIsolationInput,
 
   // Current displayed calculation
   currentRun: null as RunRecord | null,
@@ -247,6 +250,7 @@ export function makeShowcaseRunRecord(caseId: string, stage: 't1' | 't2'): RunRe
           previousResponse: sc.firstShot,
           useArchiveLink: true,
           defects: sc.optimizeDefects,
+          isolation: sc.isolation,
           machine,
           mold,
           polymer,
@@ -275,6 +279,7 @@ export function makeShowcaseRunRecord(caseId: string, stage: 't1' | 't2'): RunRe
       : '',
     pressureUnit: 'MPa',
     defects: sc.optimizeDefects,
+    isolation: sc.isolation ? { ...sc.isolation } : undefined,
     requestBody: optPayload,
     response: sc.optimize,
     previousParams: extractCurrentFlatParams(sc.firstShot),
@@ -313,8 +318,10 @@ export function loadShowcaseCase(caseId: string, stage: 't1' | 't2' = 't1', from
     stage === 't2'
       ? sc.optimizeDefects.map((d) => ({ position: 'unspecified', ...d }))
       : []
+  studioState.isolation =
+    stage === 't2' && sc.isolation ? { ...sc.isolation } : {}
   studioState.optimizationObjective = 'defect_elimination'
-  studioState.optStrategy = 'fuzzy'
+  studioState.optStrategy = sc.optStrategy || 'fuzzy'
   studioState.maxCycleTimeS = undefined
   studioState.targetYieldPercent = undefined
   studioState.qualityGuardrails = []
@@ -414,9 +421,12 @@ export function selectAssets(partial: {
     studioState.overrides.product_ave_thickness = undefined
     studioState.overrides.target_shot_weight_g = undefined
     studioState.overrides.product_max_length = undefined
+    studioState.isolation.air_shot_observation = undefined
+    studioState.isolation.natural_resin_control_result = undefined
   }
   if (partial.polymerId) {
     studioState.activePolymerId = partial.polymerId
+    studioState.isolation = {}
   }
   if (partial.jobId !== undefined) {
     studioState.activeJobId = partial.jobId
@@ -528,6 +538,8 @@ export async function executeFirstShot(): Promise<boolean> {
     studioState.isShowcaseMode = false
     studioState.currentRun = record
     studioState.selectedDefects = []
+    studioState.isolation.air_shot_observation = undefined
+    studioState.isolation.natural_resin_control_result = undefined
     return true
   } catch (err) {
     handleCalcError(err)
@@ -573,6 +585,7 @@ export async function executeOptimize(): Promise<boolean> {
     targetYieldPercent: studioState.targetYieldPercent,
     qualityGuardrails: studioState.qualityGuardrails,
     measurements: studioState.measurements,
+    isolation: studioState.isolation,
     machine,
     mold,
     polymer,
@@ -619,6 +632,7 @@ export async function executeOptimize(): Promise<boolean> {
       pressureUnit: studioState.pressureUnit,
       defects: studioState.selectedDefects.map((d) => ({ ...d })),
       measurements: { ...studioState.measurements },
+      isolation: { ...studioState.isolation },
       requestBody: payload,
       response,
       previousParams: prevFlat,
@@ -684,6 +698,7 @@ export function loadRunIntoCockpit(run: RunRecord) {
   studioState.qualityGuardrails = run.qualityGuardrails ? [...run.qualityGuardrails] : []
   studioState.maxCycleTimeS = run.maxCycleTimeS
   studioState.measurements = run.measurements ? { ...run.measurements } : {}
+  studioState.isolation = run.isolation ? { ...run.isolation } : {}
   studioState.calcError = ''
   studioState.calcErrorCode = ''
   setActiveTab('workbench')
@@ -752,6 +767,23 @@ export const effectiveShotWeightPreview = computed(() => {
   if (!activeMold.value) return undefined
   return computeEffectiveShotWeight(activeMold.value)
 })
+
+export async function applyNaturalControlFeedback(
+  result: Exclude<NaturalControlResult, 'not_tested'>,
+  toastText?: string,
+) {
+  studioState.isolation = {
+    ...studioState.isolation,
+    natural_resin_control_result: result,
+  }
+  trackStudioEvent('studio_isolation_feedback', { result })
+  if (toastText) {
+    showToast(toastText)
+  }
+  if (studioState.apiKey.trim() && !studioState.isShowcaseMode && studioState.selectedDefects.length > 0) {
+    await executeOptimize()
+  }
+}
 
 export const isPrinting = ref(false)
 export function triggerPrintSetupSheet() {

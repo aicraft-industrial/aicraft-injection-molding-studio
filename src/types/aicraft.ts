@@ -15,6 +15,36 @@ export type DefectSymptom =
   | 'trapped_air'
   | 'cold_hesitation'
   | 'suckback_air'
+  | 'additive_incompatibility'
+  | 'delamination_peeling'
+  | 'liquid_color_slip'
+  | 'pigment_warpage'
+  | 'purge_residue'
+export type ColorantType =
+  | 'none'
+  | 'matched_masterbatch'
+  | 'universal_masterbatch'
+  | 'liquid_color'
+  | 'dry_pigment'
+  | 'precompounded'
+export type FunctionalAdditive =
+  | 'antimicrobial'
+  | 'flame_retardant'
+  | 'uv_hals'
+  | 'lubricant_wax'
+  | 'glass_fiber'
+  | 'regrind'
+export type AirShotObservation =
+  | 'not_checked'
+  | 'clean'
+  | 'bubbles_foam'
+  | 'discolored_odor'
+  | 'oily_unmixed'
+export type NaturalControlResult = 'not_tested' | 'defect_gone' | 'defect_persists'
+export type EscalationCategory =
+  | 'safety_chemical_redline'
+  | 'material_formulation'
+  | 'tooling_hardware'
 export type PowerMethod = 'hydraulic' | 'electric' | 'hybrid'
 export type RunnerType = 'cold' | 'hot' | 'hot_to_cold'
 export type GateShape = 'rectangle' | 'circle'
@@ -101,6 +131,8 @@ export interface PolymerAsset {
   flame_retardant_ul94?: Ul94Rating
   regrind_percent?: number
   masterbatch_percent?: number
+  colorant_type?: ColorantType
+  functional_additives?: FunctionalAdditive[]
   notes?: string
   updatedAt: number
 }
@@ -245,6 +277,13 @@ export interface FieldMeasurements {
   actual_product_weight?: number
 }
 
+export interface FormulationIsolationInput {
+  colorant_type?: ColorantType
+  functional_additives?: FunctionalAdditive[]
+  air_shot_observation?: AirShotObservation
+  natural_resin_control_result?: NaturalControlResult
+}
+
 export interface ParameterReading {
   key: string
   name: string
@@ -266,6 +305,7 @@ export interface ThinkingParamChange {
 export interface TrialContract {
   status: 'controlled_trial_only' | 'halt_check_tooling_or_machine' | string
   active_change_count: number
+  escalation_categories?: (EscalationCategory | string)[]
   verification_steps: string[]
   stop_conditions: string[]
   coupled_risk_warnings: string[]
@@ -411,6 +451,7 @@ export interface RunRecord {
   pressureUnit: PressureUnit
   defects?: SelectedDefect[]
   measurements?: FieldMeasurements
+  isolation?: FormulationIsolationInput
   requestBody: Record<string, unknown>
   response: EngineResponse
   previousParams?: Record<string, number>

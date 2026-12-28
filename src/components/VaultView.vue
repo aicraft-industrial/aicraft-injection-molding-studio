@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
+  AlertTriangle,
   BookOpen,
   ChevronDown,
   ChevronRight,
@@ -15,7 +16,8 @@ import {
   X,
   Zap,
 } from 'lucide-vue-next'
-import type { MachineAsset, MoldAsset, PartFeature, PolymerAsset } from '../types/aicraft'
+import type { ColorantType, FunctionalAdditive, MachineAsset, MoldAsset, PartFeature, PolymerAsset } from '../types/aicraft'
+import { evaluateLocalCompatibilityHint } from '../data/compatibilityHint'
 import {
   COMMERCIAL_MACHINES,
   COMMERCIAL_MACHINE_BRANDS,
@@ -1294,10 +1296,87 @@ function loadIntoWorkbench(kind: VaultTab, id: string) {
               <span class="text-[11px] text-cyan-500 font-medium">{{ t('fRegrindPct') }}</span>
               <input v-model.number="draftPolymer.regrind_percent" type="number" min="0" max="100" step="5" class="hmi-input font-mono-num mt-0.5" />
             </label>
-            <label class="block col-span-2">
+            <label class="block">
               <span class="text-[11px] text-[var(--hmi-text-soft)]">{{ t('fMasterbatchPct') }}</span>
               <input v-model.number="draftPolymer.masterbatch_percent" type="number" min="0" max="20" step="0.5" class="hmi-input font-mono-num mt-0.5" />
             </label>
+            <label class="block">
+              <span class="text-[11px] text-purple-500 font-medium">{{ t('colorantTypeLabel') }}</span>
+              <select
+                class="hmi-input mt-0.5"
+                :value="draftPolymer.colorant_type || ''"
+                @change="draftPolymer.colorant_type = (($event.target as HTMLSelectElement).value || undefined) as ColorantType | undefined"
+              >
+                <option value="">{{ t('ctAuto') }}</option>
+                <option value="none">{{ t('ctNone') }}</option>
+                <option value="matched_masterbatch">{{ t('ctMatched') }}</option>
+                <option value="universal_masterbatch">{{ t('ctUniversal') }}</option>
+                <option value="liquid_color">{{ t('ctLiquid') }}</option>
+                <option value="dry_pigment">{{ t('ctDryPigment') }}</option>
+                <option value="precompounded">{{ t('ctPrecompounded') }}</option>
+              </select>
+            </label>
+            <div class="col-span-2">
+              <span class="block text-[11px] text-purple-500 font-medium mb-1">{{ t('additivesLabel') }}</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="ad in ([
+                    ['antimicrobial', 'addAntimicrobial'],
+                    ['flame_retardant', 'addFlameRetardant'],
+                    ['uv_hals', 'addUvHals'],
+                    ['lubricant_wax', 'addLubricantWax'],
+                    ['regrind', 'addRegrind'],
+                  ] as const)"
+                  :key="ad[0]"
+                  type="button"
+                  class="px-2.5 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer"
+                  :class="
+                    (draftPolymer.functional_additives || []).includes(ad[0] as FunctionalAdditive)
+                      ? 'bg-purple-500/15 border-purple-500/45 text-purple-600 dark:text-purple-300'
+                      : 'bg-[var(--hmi-surface-2)] border-[var(--hmi-border)] text-[var(--hmi-text-soft)] hover:text-[var(--hmi-text)]'
+                  "
+                  @click="
+                    draftPolymer.functional_additives = (draftPolymer.functional_additives || []).includes(ad[0] as FunctionalAdditive)
+                      ? (draftPolymer.functional_additives || []).filter((x) => x !== ad[0])
+                      : [...(draftPolymer.functional_additives || []), ad[0] as FunctionalAdditive]
+                  "
+                >
+                  {{ t(ad[1]) }}
+                </button>
+              </div>
+              <div
+                v-if="
+                  evaluateLocalCompatibilityHint({
+                    polymerAbbreviation: draftPolymer.polymer_abbreviation,
+                    polymerTrademark: draftPolymer.polymer_trademark,
+                    colorantType: draftPolymer.colorant_type,
+                    functionalAdditives: draftPolymer.functional_additives,
+                    masterbatchPercent: draftPolymer.masterbatch_percent,
+                  })
+                "
+                class="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-1.5"
+              >
+                <AlertTriangle class="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  {{
+                    evaluateLocalCompatibilityHint({
+                      polymerAbbreviation: draftPolymer.polymer_abbreviation,
+                      polymerTrademark: draftPolymer.polymer_trademark,
+                      colorantType: draftPolymer.colorant_type,
+                      functionalAdditives: draftPolymer.functional_additives,
+                      masterbatchPercent: draftPolymer.masterbatch_percent,
+                    })!.messages[locale] ||
+                    evaluateLocalCompatibilityHint({
+                      polymerAbbreviation: draftPolymer.polymer_abbreviation,
+                      polymerTrademark: draftPolymer.polymer_trademark,
+                      colorantType: draftPolymer.colorant_type,
+                      functionalAdditives: draftPolymer.functional_additives,
+                      masterbatchPercent: draftPolymer.masterbatch_percent,
+                    })!.messages.en
+                  }}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 

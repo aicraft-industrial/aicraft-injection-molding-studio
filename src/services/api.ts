@@ -1,6 +1,7 @@
 import type {
   EngineResponse,
   FieldMeasurements,
+  FormulationIsolationInput,
   KeyStatusInfo,
   MachineAsset,
   MoldAsset,
@@ -94,7 +95,10 @@ export function computeDerivedGateAreaCm2(mold: Partial<MoldAsset>): number | un
   return undefined
 }
 
-function buildPolymerContext(polymer: PolymerAsset): Record<string, unknown> {
+function buildPolymerContext(
+  polymer: PolymerAsset,
+  isolation: FormulationIsolationInput = {},
+): Record<string, unknown> {
   const rawAbbr = (polymer.polymer_abbreviation || '').trim()
   const upAbbr = rawAbbr.toUpperCase()
   const fillerTag = (polymer.filler || polymer.filler_type || '').toLowerCase()
@@ -103,6 +107,14 @@ function buildPolymerContext(polymer: PolymerAsset): Record<string, unknown> {
     isGf && (upAbbr === 'PA6' || upAbbr === 'PA66' || upAbbr === 'PBT' || upAbbr === 'PET')
       ? `${upAbbr}+GF`
       : rawAbbr
+
+  const effectiveColorant = isolation.colorant_type ?? polymer.colorant_type
+  const mergedAdditives = Array.from(
+    new Set([
+      ...(polymer.functional_additives || []),
+      ...(isolation.functional_additives || []),
+    ]),
+  )
 
   return cleanObject({
     polymer_abbreviation: normalizedAbbr,
@@ -139,6 +151,8 @@ function buildPolymerContext(polymer: PolymerAsset): Record<string, unknown> {
     flame_retardant_ul94: polymer.flame_retardant_ul94,
     regrind_percent: polymer.regrind_percent,
     masterbatch_percent: polymer.masterbatch_percent,
+    colorant_type: effectiveColorant,
+    functional_additives: mergedAdditives.length ? mergedAdditives : undefined,
   })
 }
 
@@ -394,6 +408,7 @@ export function buildOptimizePayload(params: {
   targetYieldPercent?: number
   qualityGuardrails?: QualityGuardrail[]
   measurements?: FieldMeasurements
+  isolation?: FormulationIsolationInput
   machine: MachineAsset
   mold: MoldAsset
   polymer: PolymerAsset
@@ -413,6 +428,7 @@ export function buildOptimizePayload(params: {
     targetYieldPercent,
     qualityGuardrails,
     measurements = {},
+    isolation = {},
     machine,
     mold,
     polymer,
@@ -420,6 +436,23 @@ export function buildOptimizePayload(params: {
     phase = 'T2',
     overrides = {},
   } = params
+
+  const effectiveColorant = isolation.colorant_type ?? polymer.colorant_type
+  const mergedAdditives = Array.from(
+    new Set([
+      ...(polymer.functional_additives || []),
+      ...(isolation.functional_additives || []),
+    ]),
+  )
+  const effectiveAirShot =
+    isolation.air_shot_observation && isolation.air_shot_observation !== 'not_checked'
+      ? isolation.air_shot_observation
+      : undefined
+  const effectiveNaturalControl =
+    isolation.natural_resin_control_result &&
+    isolation.natural_resin_control_result !== 'not_tested'
+      ? isolation.natural_resin_control_result
+      : undefined
 
   const body: Record<string, unknown> = cleanObject({
     phase: overrides.phase ?? phase,
@@ -448,10 +481,14 @@ export function buildOptimizePayload(params: {
     min_buffer_position: measurements.min_buffer_position,
     actual_vp_position: measurements.actual_vp_position,
     actual_product_weight: measurements.actual_product_weight,
+    colorant_type: effectiveColorant,
+    functional_additives: mergedAdditives.length ? mergedAdditives : undefined,
+    air_shot_observation: effectiveAirShot,
+    natural_resin_control_result: effectiveNaturalControl,
     dose_efficiency: overrides.dose_efficiency ?? machine.dose_efficiency,
     target_shot_weight_g:
       overrides.target_shot_weight_g ?? computeEffectiveShotWeight(mold),
-    polymer: buildPolymerContext(polymer),
+    polymer: buildPolymerContext(polymer, isolation),
     mold: buildMoldContext(mold, overrides),
     machine: buildMachineContext(machine, pressureUnit, overrides),
   })
