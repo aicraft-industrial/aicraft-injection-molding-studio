@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { ArrowUpRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, History, Trash2 } from 'lucide-vue-next'
+import { ArrowUpRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, Download, History, Trash2 } from 'lucide-vue-next'
 import { deleteRun, loadRunIntoCockpit, studioState } from '../stores/studio'
 import { getDefectLabel } from '../data/defects'
 import { useI18n } from '../i18n'
+import { buildTrialComparisonCsv, isSetupTrial } from '../services/trialComparisonCsv'
 import type { RunRecord } from '../types/aicraft'
 
 const { t, locale } = useI18n()
@@ -47,6 +48,16 @@ function toggleAllJobs() {
   for (const group of groupedByJob.value) {
     expandedJobs[group.jobId] = next
   }
+}
+
+function downloadTrialComparison(runs: readonly RunRecord[]) {
+  const csv = buildTrialComparisonCsv(runs)
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'aicraft-trial-comparison.csv'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function quickVal(run: RunRecord, key: string): string {
@@ -197,6 +208,16 @@ function quickVal(run: RunRecord, key: string): string {
             v-if="isExpanded(group.jobId)"
             class="px-4 pb-4 pt-3 border-t border-[var(--hmi-border)] bg-[var(--hmi-bg)]/30 space-y-2"
           >
+            <div v-if="group.items.some(isSetupTrial)" class="flex justify-end">
+              <button
+                type="button"
+                class="px-2.5 py-1.5 rounded-md border border-[var(--hmi-border)] hover:border-cyan-500/40 text-[var(--hmi-text-muted)] hover:text-[var(--hmi-text)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                @click="downloadTrialComparison(group.items)"
+              >
+                <Download class="w-3.5 h-3.5" />
+                {{ t('downloadTrialComparison') }}
+              </button>
+            </div>
             <div
               v-for="run in group.items"
               :key="run.id"
